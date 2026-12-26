@@ -25,5 +25,6 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
+      - run: python -m unittest test_ols
       - name: Run training pipeline
         run: python train.py

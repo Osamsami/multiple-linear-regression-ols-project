@@ -1,8 +1,8 @@
 """Streamlit demo for interactive median house value predictions.
 
-Loads the fitted hand-rolled OLS model from ``models/ols_model.pkl`` if
+Loads the fitted hand-rolled OLS model from ``models/ols_v2.pkl`` if
 present (from a prior ``python train.py`` run); otherwise trains it inline
-on first load. The fit is sub-second on this dataset, so this keeps the app
+on first load. This keeps the app
 deployable (e.g. on Streamlit Community Cloud) without needing a committed
 binary artifact.
 
@@ -18,9 +18,9 @@ import numpy as np
 import pandas as pd
 import streamlit as st
 
-from train import train_model
+from train import train_model, predict as predict_batch
 
-MODEL_PATH = os.path.join("models", "ols_model.pkl")
+MODEL_PATH = os.path.join("models", "ols_v2.pkl")
 
 NUMERIC_FEATURES = [
     "longitude",
@@ -60,24 +60,8 @@ def load_model(path: str = MODEL_PATH) -> dict:
     return model
 
 
-def build_feature_row(inputs: dict, model: dict) -> pd.DataFrame:
-    """Assemble a single-row DataFrame matching the exact column order used
-    at training time, including the one-hot encoded ocean_proximity dummies
-    (the category dropped at training time maps to all-zero dummies)."""
-    row = {name: inputs[name] for name in NUMERIC_FEATURES}
-    dummy_prefix = f"{model['categorical_col']}_"
-    for col in model["feature_names"]:
-        if col.startswith(dummy_prefix):
-            category = col[len(dummy_prefix):]
-            row[col] = 1.0 if inputs["ocean_proximity"] == category else 0.0
-    return pd.DataFrame([row], columns=model["feature_names"])
-
-
 def predict(inputs: dict, model: dict) -> float:
-    X = build_feature_row(inputs, model).to_numpy(dtype=float)
-    X_scaled = (X - model["scaler_mean"]) / model["scaler_scale"]
-    X_b = np.c_[np.ones((X_scaled.shape[0], 1)), X_scaled]
-    return float(X_b.dot(model["beta"])[0])
+    return float(predict_batch(pd.DataFrame([inputs]), model)[0])
 
 
 def main() -> None:
@@ -85,7 +69,7 @@ def main() -> None:
     st.title("California Housing Price Predictor")
     st.caption(
         "Predicts median house value from block-group housing features using a "
-        "hand-rolled OLS (normal equation) model — see train.py for how it was fit."
+        "NumPy least-squares model — see train.py for how it was fit."
     )
 
     model = load_model()
